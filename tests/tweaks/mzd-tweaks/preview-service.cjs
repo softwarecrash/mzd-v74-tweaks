@@ -34,6 +34,7 @@ test('emulated MZD Tweaks service', async t => {
             main_menu_coins_layout: 'ellipse',
             main_menu_coins_size: 100,
             main_menu_coins_glow: true,
+            main_menu_aa_cp_coin: false,
             list_loop: false,
             list_beep: true,
             short_delay: false,
@@ -82,6 +83,17 @@ test('emulated MZD Tweaks service', async t => {
         assert.equal(reloaded.window.mzdTweaks.main_menu_loop, true);
         const fetched = await request(reloaded.services, 'get', {});
         assert.equal(fetched.settings.main_menu_loop, true);
+    });
+
+    await t.test('defaults and persists main_menu_aa_cp_coin without custom defaults', async () => {
+        const localEnv = fixture({});
+        assert.equal(localEnv.window.mzdTweaks.main_menu_aa_cp_coin, false);
+        const initial = await request(localEnv.services, 'get', {});
+        assert.equal(initial.settings.main_menu_aa_cp_coin, false);
+
+        const updated = await request(localEnv.services, 'set', { key: 'main_menu_aa_cp_coin', value: true });
+        assert.equal(updated.settings.main_menu_aa_cp_coin, true);
+        assert.equal(localEnv.window.mzdTweaks.main_menu_aa_cp_coin, true);
     });
 
     await t.test('status bar date is one of four modes', async () => {

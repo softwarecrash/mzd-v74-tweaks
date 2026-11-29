@@ -55,6 +55,7 @@ const DEFAULTS = {
   main_menu_coins_layout: 'ellipse',
   main_menu_coins_size: 100,
   main_menu_coins_glow: true,
+  main_menu_aa_cp_coin: false,
   list_loop: false,
   list_beep: true,
   short_delay: false,
@@ -75,6 +76,8 @@ function residentPage(boot, options) {
   const win = { setInterval: () => 1, clearInterval() {}, setTimeout: () => 1, clearTimeout() {}, addEventListener() {} };
   if (options.framework) { win.framework = options.framework; }
   if (options.MainMenuCtrl) { win.MainMenuCtrl = options.MainMenuCtrl; }
+  if (options.List2Ctrl) { win.List2Ctrl = options.List2Ctrl; }
+  if (options.systemApp) { win.systemApp = options.systemApp; }
   if (options.Common) { win.Common = options.Common; }
   if (options.StatusBarCtrl) { win.StatusBarCtrl = options.StatusBarCtrl; }
   if (options.Intl) { win.Intl = options.Intl; }
@@ -83,12 +86,16 @@ function residentPage(boot, options) {
   if (options.parentPreviewServices) { win.parent = { mzdPreviewServiceDefaults: options.parentPreviewServices }; }
   const scripts = [];
   if (boot) { win.mzdTweaks = boot; }
-  const head = { appendChild(script) { scripts.push(script); } };
+  const head = {
+    appendChild(script) { scripts.push(script); if (script && typeof script === 'object') { script.parentNode = head; } return script; },
+    removeChild(script) { const idx = scripts.indexOf(script); if (idx >= 0) { scripts.splice(idx, 1); } }
+  };
   const document = {
     head: head,
     documentElement: head,
     body: options.body || null,
     createElement: options.createElement || (() => ({})),
+    getElementById(id) { return scripts.find(el => el && el.id === id); },
     getElementsByClassName(name) {
       if (name === 'StatusBarCtrlClock') { return options.statusbarElements || []; }
       return [];
@@ -369,7 +376,7 @@ function lastResponse(source) {
 {
   const page = residentPage({ list_loop: true, theme: 'blue' });
   assert.equal(lastResponse(page.source), undefined, 'boot values are not shown before the service confirmed them');
-  assert.deepEqual(plain(page.win.mzdTweaks), { main_menu_loop: false, main_menu_coins_layout: 'ellipse', main_menu_coins_size: 100, main_menu_coins_glow: true, list_loop: true, list_beep: true, short_delay: false, statusbar_date: 'off', bluetooth_notification: true, theme: 'blue', main_menu_order_custom: false, main_menu_order: DEFAULT_MAIN_MENU_ORDER, audio_order_custom: false, fuel_ending_delay: 7, audio_order: DEFAULT_AUDIO_ORDER },
+  assert.deepEqual(plain(page.win.mzdTweaks), { main_menu_loop: false, main_menu_coins_layout: 'ellipse', main_menu_coins_size: 100, main_menu_coins_glow: true, main_menu_aa_cp_coin: false, list_loop: true, list_beep: true, short_delay: false, statusbar_date: 'off', bluetooth_notification: true, theme: 'blue', main_menu_order_custom: false, main_menu_order: DEFAULT_MAIN_MENU_ORDER, audio_order_custom: false, fuel_ending_delay: 7, audio_order: DEFAULT_AUDIO_ORDER },
     'existing globals are kept; a settings.js without the fuel ending time gets 7 s');
 }
 
@@ -466,6 +473,12 @@ function lastResponse(source) {
   complete(page.ctx, 'set', null, settings(Object.assign({ theme: 'blue' }, custom)));
   assert(/mzd-theme-blue/.test(body.className) && /mzd-main-menu-custom/.test(body.className), 'a theme change still applies and keeps the order class');
   assert(themeCalls > writes, 'and rewrites body.className');
+
+  // Preview service pre-mutates window.mzdTweaks.theme before onConfirmed runs; restoring to red must still apply.
+  page.win.mzdTweaks.theme = 'red';
+  request(page.ctx, 'set', { key: 'theme', value: 'red' });
+  complete(page.ctx, 'set', null, settings(Object.assign({ theme: 'red' }, custom)));
+  assert(!/mzd-theme-/.test(body.className), 'restoring stock theme applies even when window.mzdTweaks.theme was pre-mutated');
 }
 
 {
@@ -1492,9 +1505,9 @@ function viewPage(options) {
 {
   const page = viewPage();
   page.respond({ statusbar_date: 'off' });
-  let row = page.menu().rows[12];
+  let row = page.menu().rows[13];
   assert.deepEqual([row.label, row.detail, row.caret], ['Date in status bar', 'Off', true], 'the date row shows Off and opens a page');
-  page.select(12);
+  page.select(13);
   let sub = page.menu();
   assert.equal(sub.title, 'Date in status bar');
   // The view uses the framework time (18 November 2026 in this fixture), like the status bar.
@@ -1504,23 +1517,23 @@ function viewPage(options) {
   assert.deepEqual(page.sets(), [{ key: 'statusbar_date', value: 'month_text' }], 'choosing an example saves its mode');
   assert.notEqual(page.menu().title, 'Date in status bar', 'choosing returns to the main page');
   page.respond({ statusbar_date: 'month_text' });
-  assert.equal(page.menu().rows[12].detail, 'Nov 18', 'the row shows the chosen format');
+  assert.equal(page.menu().rows[13].detail, 'Nov 18', 'the row shows the chosen format');
   page.respond({ statusbar_date: true });
-  assert.equal(page.menu().rows[12].detail, 'Wed 18', 'true from an older settings.js shows as weekday');
-  page.select(12);
+  assert.equal(page.menu().rows[13].detail, 'Wed 18', 'true from an older settings.js shows as weekday');
+  page.select(13);
   assert.deepEqual(page.menu().rows.map(r => r.checked), [false, true, false, false], 'weekday is checked for true');
   page.select(1);
   assert.equal(page.sets().length, 1, 'choosing the current mode saves nothing');
   page.respond({ statusbar_date: 'stacked' });
-  assert.equal(page.menu().rows[12].detail, 'Off', 'an unknown value shows Off');
+  assert.equal(page.menu().rows[13].detail, 'Off', 'an unknown value shows Off');
 }
 
 {
   const page = viewPage();
   page.respond({ bluetooth_notification: true });
-  assert.equal(page.menu().rows[13].label, 'Bluetooth connection notification');
-  assert.equal(page.menu().rows[13].checked, true, 'the bluetooth notification is on by default');
-  page.select(13);
+  assert.equal(page.menu().rows[14].label, 'Bluetooth connection notification');
+  assert.equal(page.menu().rows[14].checked, true, 'the bluetooth notification is on by default');
+  page.select(14);
   assert.deepEqual(page.sets(), [{ key: 'bluetooth_notification', value: false }], 'switching bluetooth notification off saves false');
 }
 
@@ -1530,9 +1543,9 @@ function viewPage(options) {
   page.respond({ main_menu_loop: true, main_menu_coins_glow: true, list_loop: false, short_delay: false, main_menu_order_custom: false, audio_order_custom: false });
   const menu = page.menu();
   assert.equal(menu.title, 'MZD Tweaks');
-  assert.deepEqual(menu.rows.map(r => r.id), ['theme_menu', 'section_main_menu', 'main_menu_loop', 'main_menu_coins_layout', 'main_menu_coins_glow', 'main_menu_coins_size_menu', 'main_menu_order_menu', 'section_list_menu', 'list_loop', 'list_beep', 'short_delay', 'section_status_bar', 'statusbar_date_menu', 'bluetooth_notification', 'section_others', 'audio_order_menu']);
-  assert.deepEqual(menu.rows.map(r => r.label), ['Theme', 'Main menu', 'Main menu loop', 'Main menu flat layout', 'Main menu icons glow', 'Main menu icons size', 'Main Menu icons order', 'List menu', 'List menu loop', 'List menu beep', 'List menu shorter delay', 'Status bar', 'Date in status bar', 'Bluetooth connection notification', 'Others', 'Entertainment menu order']);
-  for (const idx of [1, 7, 11, 14]) {
+  assert.deepEqual(menu.rows.map(r => r.id), ['theme_menu', 'section_main_menu', 'main_menu_loop', 'main_menu_coins_layout', 'main_menu_coins_glow', 'main_menu_coins_size_menu', 'main_menu_order_menu', 'main_menu_aa_cp_coin', 'section_list_menu', 'list_loop', 'list_beep', 'short_delay', 'section_status_bar', 'statusbar_date_menu', 'bluetooth_notification', 'section_others', 'audio_order_menu']);
+  assert.deepEqual(menu.rows.map(r => r.label), ['Theme', 'Main menu', 'Main menu loop', 'Main menu flat layout', 'Main menu icons glow', 'Main menu icons size', 'Main Menu icons order', 'Swap Communication with AA/CP', 'List menu', 'List menu loop', 'List menu beep', 'List menu shorter delay', 'Status bar', 'Date in status bar', 'Bluetooth connection notification', 'Others', 'Entertainment menu order']);
+  for (const idx of [1, 8, 12, 15]) {
     assert.equal(menu.rows[idx].disabled, true, `section header at ${idx} is disabled`);
     assert.equal(menu.rows[idx].itemStyle, 'style01', `section header at ${idx} uses style01`);
     assert.equal(menu.rows[idx].background, 'lightGrey', `section header at ${idx} uses built-in bgLightGrey`);
@@ -1548,8 +1561,8 @@ function viewPage(options) {
   assert.equal(menu.rows[5].caret, true);
   assert.equal(menu.rows[6].detail, 'Default', 'main menu order detail shows Default when off');
   assert.equal(menu.rows[6].caret, true);
-  assert.equal(menu.rows[15].detail, 'Default', 'detail shows Default when custom order is off');
-  assert.equal(menu.rows[15].caret, true);
+  assert.equal(menu.rows[16].detail, 'Default', 'detail shows Default when custom order is off');
+  assert.equal(menu.rows[16].caret, true);
 
   // Toggle flat layout
   page.select(3);
@@ -1579,11 +1592,11 @@ function viewPage(options) {
   page.respond({ main_menu_coins_size: 80 });
   assert.equal(page.menu().rows[5].detail, 'Small');
 
-  page.select(9);
+  page.select(10);
   assert.deepEqual(page.sets().pop(), { key: 'list_beep', value: false });
   page.respond({ main_menu_loop: true, main_menu_coins_glow: true, list_loop: false, list_beep: false, short_delay: false });
-  assert.equal(page.menu().rows[9].checked, false);
-  page.select(9);
+  assert.equal(page.menu().rows[10].checked, false);
+  page.select(10);
   assert.deepEqual(page.sets().pop(), { key: 'list_beep', value: true });
   page.select(4);
   assert.deepEqual(page.sets().pop(), { key: 'main_menu_coins_glow', value: false });
@@ -1594,6 +1607,13 @@ function viewPage(options) {
   page.respond({ main_menu_loop: true, main_menu_coins_glow: true, list_loop: false, list_beep: true, short_delay: false });
   page.select(2);
   assert.deepEqual(page.sets().pop(), { key: 'main_menu_loop', value: false });
+  page.select(7);
+  assert.deepEqual(page.sets().pop(), { key: 'main_menu_aa_cp_coin', value: true });
+  page.respond({ main_menu_aa_cp_coin: true });
+  assert.equal(page.menu().rows[7].checked, true);
+  page.select(7);
+  assert.deepEqual(page.sets().pop(), { key: 'main_menu_aa_cp_coin', value: false });
+  page.respond({ main_menu_aa_cp_coin: false });
 
   // Open the Main menu order subpage
   page.win.parent.framework = {
@@ -1668,7 +1688,7 @@ function viewPage(options) {
   assert.equal(page.menu().rows[0].detail, 'Blue');
 
   // Open the Entertainment menu order subpage
-  page.select(15);
+  page.select(16);
   const subMenu = page.menu();
   assert.equal(subMenu.title, 'Entertainment menu order');
   assert.equal(subMenu.rows[0].key, 'audio_order_custom');
@@ -1786,7 +1806,7 @@ function viewPage(options) {
   // Re-enter audio order page, order is unchanged now. Leaving via Back should NOT trigger save again
   const setsCount = page.sets().length;
   const notesCount = page.notes.length;
-  page.select(15);
+  page.select(16);
   assert.equal(page.menu().page, 'audio_order');
   page.input('back', 'release');
   assert.equal(page.menu().page, 'home');
@@ -1794,7 +1814,7 @@ function viewPage(options) {
   assert.equal(page.notes.length, notesCount, 'no notification emitted when order was unchanged');
 
   // Re-enter audio order page, reorder, and leave via Home
-  page.select(15);
+  page.select(16);
   assert.equal(page.menu().page, 'audio_order');
   page.select(2);
   page.input('rotateRight', 'step');
@@ -1856,6 +1876,7 @@ function viewPage(options) {
     assert(dict.audio_order_title && dict.audio_order_title.length > 0, 'audio_order_title present in ' + lang);
     assert(dict.main_menu_order_title && dict.main_menu_order_title.length > 0, 'main_menu_order_title present in ' + lang);
     assert(dict.main_menu_coins_glow && dict.main_menu_coins_glow.length > 0, 'main_menu_coins_glow present in ' + lang);
+    assert(dict.main_menu_aa_cp_coin && dict.main_menu_aa_cp_coin.length > 0, 'main_menu_aa_cp_coin present in ' + lang);
     assert(dict.main_menu_flat_layout && dict.main_menu_flat_layout.length > 0, 'main_menu_flat_layout present in ' + lang);
     assert(dict.main_menu_coins_size && dict.main_menu_coins_size.length > 0, 'main_menu_coins_size present in ' + lang);
     assert(dict.coins_size_100 && dict.coins_size_100.length > 0, 'coins_size_100 present in ' + lang);
@@ -2745,6 +2766,195 @@ function viewPage(options) {
     'mm_main_menu_nav',
     'mm_main_menu_set'
   ], 'initCurrentOrder breaks ties deterministically by allItems index');
+}
+
+// main_menu_aa_cp_coin: lazy-loaded CSS, live AA/CP coin swap, label update, click redirect, and Applications entry
+{
+  const fakeNode = (cls) => ({
+    className: cls || '',
+    children: [],
+    style: {},
+    innerHTML: '',
+    appendChild(child) { this.children.push(child); return child; },
+    addEventListener() {},
+    removeEventListener() {},
+    getBoundingClientRect() { return { left: 0, top: 0, width: 142, height: 152 }; },
+    getAttribute(k) { return this[k]; },
+    setAttribute(k, v) { this[k] = v; }
+  });
+  const mmuiEvents = [];
+  const appListUpdates = [];
+  const locMap = {
+    'common:AppleCarPlay': 'Apple CarPlay',
+    'common:AndroidAuto': 'Android Auto',
+    'system:Communication': 'Communication'
+  };
+
+  function MainMenuCtrl() {
+    this.uiaId = 'system';
+    this._focus = 2;
+    this._coins = [
+      { key: 'App', nameId: 'Applications' },
+      { key: 'Ent', nameId: 'Entertainment' },
+      { key: 'Com', nameId: 'Communication' },
+      { key: 'Nav', nameId: 'NavigationTitle' },
+      { key: 'Set', nameId: 'Settings' }
+    ];
+    this.createStructure();
+  }
+  MainMenuCtrl.prototype.createStructure = function () {
+    this.divElt = fakeNode('MainMenuCtrl');
+    for (let i = 0; i < this._coins.length; i++) {
+      this._coins[i].div = fakeNode('MainMenuCtrl' + this._coins[i].key + 'Div');
+      this._coins[i].highlight = fakeNode('MainMenuCtrl' + this._coins[i].key + 'Highlight');
+      this.divElt.appendChild(this._coins[i].div);
+    }
+    this._iconNameDiv = fakeNode('MainMenuCtrlIconName');
+    this.divElt.appendChild(this._iconNameDiv);
+  };
+  MainMenuCtrl.prototype._computeHitAreas = function () {};
+  MainMenuCtrl.prototype._setHighlightEnd = function () {};
+  MainMenuCtrl.prototype._getFocus = function () { return this._focus; };
+  MainMenuCtrl.prototype._setFocus = function (idx) { this._focus = idx; };
+  MainMenuCtrl.prototype._setHighlight = function (idx) {
+    for (let i = 0; i < this._coins.length; i++) {
+      this._coins[i].div.className = this._coins[i].div.className.replace(/\s*MainMenuCtrlCoinFocus/g, '') + (i === idx ? ' MainMenuCtrlCoinFocus' : '');
+    }
+    this._iconNameDiv.innerHTML = idx === 2 ? 'Communication' : '';
+  };
+
+  function SystemApp() {
+    this.uiaId = 'system';
+    var boundSelect = this._selectCallbackHomeScreen.bind(this);
+    this._contextTable = {
+      HomeScreen: {
+        controlProperties: {
+          MainMenuCtrl: {
+            selectCallback: boundSelect
+          }
+        }
+      }
+    };
+    this._currentContext = { ctxtId: 'HomeScreen' };
+    var ctrl = new MainMenuCtrl();
+    ctrl.properties = { selectCallback: boundSelect };
+    this._currentContextTemplate = { mainMenuControl: ctrl };
+  }
+  SystemApp.prototype._buildEntertainmentDataList = function () { return { items: [] }; };
+  SystemApp.prototype._buildApplicationsDataList = function () {
+    return {
+      itemCount: 1,
+      items: [{ appData: { appName: 'ecoenergy', isVisible: true, mmuiEvent: 'SelectEcoEnergy' }, text1Id: 'EcoenergyApp' }]
+    };
+  };
+  SystemApp.prototype._setRemoteUIButton = function (appName, enabled) {
+    fw.common._remoteUiBtns.system = enabled ? { appName } : null;
+  };
+  SystemApp.prototype._selectCallbackHomeScreen = function (ctrl, appData, params) {
+    if (params && params.icon === 'com') {
+      fw.sendEventToMmui(this.uiaId, 'SelectCommunication');
+    }
+  };
+
+  const sysInstance = new SystemApp();
+  const fw = {
+    common: { _remoteUiBtns: {} },
+    localize: { getLocStr(uia, key) { return locMap[uia + ':' + key] || key; } },
+    getAppInstance(id) { return id === 'system' ? sysInstance : null; },
+    sendEventToMmui(uia, evt) { mmuiEvents.push([uia, evt]); }
+  };
+
+  function List2Ctrl() {
+    this.parentDiv = { className: 'mzd-custom-menu' };
+    this.items = [];
+  }
+  List2Ctrl.prototype.init = function () {};
+  List2Ctrl.prototype.updateItems = function () {};
+
+  const body = { className: '' };
+  const r = residentPage(null, {
+    body,
+    MainMenuCtrl,
+    List2Ctrl,
+    systemApp: SystemApp,
+    framework: fw,
+    createElement(tag) {
+      const el = fakeNode('');
+      el.tagName = tag;
+      return el;
+    }
+  });
+  const doc = r.win.document;
+  complete(r.ctx, 'get', null, { settings: { main_menu_aa_cp_coin: false } });
+
+  // mzd-tweaks.css is always loaded at boot; settings-view.css is NOT loaded at boot
+  assert.notEqual(doc.getElementById('mzd-tweaks-base-css'), undefined, 'mzd-tweaks.css is always loaded at boot');
+  assert.equal(doc.getElementById('mzd-tweaks-settings-view-css'), undefined, 'settings-view.css is not loaded at boot');
+
+  // Entering settings view (.mzd-custom-menu List2Ctrl) lazy-loads settings-view.css
+  new List2Ctrl().updateItems();
+  assert.notEqual(doc.getElementById('mzd-tweaks-settings-view-css'), undefined, 'settings-view.css is lazy-loaded when entering settings view');
+
+  // Feature off: AA/CP connection does not swap coin or redirect (calling pre-bound MainMenuCtrl.properties.selectCallback)
+  sysInstance._setRemoteUIButton('androidauto', true);
+  assert(!doc.body.className.includes('mzd-aa-coin'), 'body has no mzd-aa-coin when feature is off');
+  sysInstance._currentContextTemplate.mainMenuControl.properties.selectCallback(sysInstance._currentContextTemplate.mainMenuControl, null, { icon: 'com' });
+  assert.deepEqual(mmuiEvents, [['system', 'SelectCommunication']], 'clicking Com sends SelectCommunication when feature is off');
+  assert.equal(sysInstance._buildApplicationsDataList().items.length, 1, 'Applications does not include Communication when feature is off');
+
+  // Enable feature while AA is already connected: swaps coin & label, adds Communication to Applications
+  request(r.ctx, 'set', { key: 'main_menu_aa_cp_coin', value: true });
+  complete(r.ctx, 'set', null, { settings: { main_menu_aa_cp_coin: true } });
+  assert(doc.body.className.includes('mzd-aa-coin'), 'body gets mzd-aa-coin when enabled and AA connected');
+  assert(sysInstance._currentContextTemplate.mainMenuControl._coins[2].div.className.includes('MainMenuCtrlComDiv'), 'Communication class preserved on coin');
+  sysInstance._currentContextTemplate.mainMenuControl._setHighlight(2);
+  assert.equal(sysInstance._currentContextTemplate.mainMenuControl._iconNameDiv.innerHTML, 'Android Auto', 'focused Com coin label becomes Android Auto');
+
+  sysInstance._currentContextTemplate.mainMenuControl.properties.selectCallback(sysInstance._currentContextTemplate.mainMenuControl, null, { icon: 'com' });
+  assert.deepEqual(mmuiEvents.slice(-1), [['system', 'SelectAndroidAuto']], 'clicking Com sends SelectAndroidAuto when AA connected');
+
+  // Also verify _contextTable.HomeScreen pre-bound callback was wrapped for future HomeScreen visits
+  sysInstance._contextTable.HomeScreen.controlProperties.MainMenuCtrl.selectCallback(null, null, { icon: 'com' });
+  assert.deepEqual(mmuiEvents.slice(-1), [['system', 'SelectAndroidAuto']], '_contextTable.HomeScreen selectCallback sends SelectAndroidAuto');
+
+  const aaApps = sysInstance._buildApplicationsDataList();
+  assert.equal(aaApps.items.length, 2, 'Applications includes Communication when swapped');
+  assert.equal(aaApps.items[1].appData.mmuiEvent, 'SelectCommunication');
+  assert.equal(aaApps.items[1].text1Id, 'Communication');
+
+  // Switch to CarPlay while HomeScreen Com is focused
+  sysInstance._setRemoteUIButton('carplay', true);
+  assert(doc.body.className.includes('mzd-cp-coin') && !doc.body.className.includes('mzd-aa-coin'), 'body switches to mzd-cp-coin');
+  assert.equal(sysInstance._currentContextTemplate.mainMenuControl._iconNameDiv.innerHTML, 'Apple CarPlay', 'live focused label updates to Apple CarPlay');
+  sysInstance._currentContextTemplate.mainMenuControl.properties.selectCallback(sysInstance._currentContextTemplate.mainMenuControl, null, { icon: 'com' });
+  assert.deepEqual(mmuiEvents.slice(-1), [['system', 'SelectCarPlay']], 'clicking Com sends SelectCarPlay when CP connected');
+
+  // Disconnect while Applications is open: refreshes Applications list and reverts HomeScreen state
+  sysInstance._currentContext = { ctxtId: 'Applications' };
+  sysInstance._currentContextTemplate = {
+    list2Ctrl: {
+      setDataList(list) { appListUpdates.push(list.items.length); },
+      updateItems() {}
+    }
+  };
+  sysInstance._setRemoteUIButton('carplay', false);
+  assert(!doc.body.className.includes('mzd-cp-coin'), 'mzd-cp-coin removed on disconnect');
+  assert.deepEqual(appListUpdates, [1], 'live Applications list refreshed without Communication on disconnect');
+
+  // CSS contract check for AA/CP coin styles in mzd-tweaks.css and theme-common.css
+  const mzdBaseCss = fs.readFileSync(path.join(repo, 'usb/tweaks/mzd-tweaks/assets/css/mzd-tweaks.css'), 'utf8');
+  const mzdThemeCommonCss = fs.readFileSync(path.join(repo, 'usb/tweaks/mzd-tweaks/assets/css/theme-common.css'), 'utf8');
+  assert(mzdBaseCss.includes('AndroidAuto_Focus_base.png'), 'mzd-tweaks.css references AndroidAuto_Focus_base.png');
+  assert(mzdBaseCss.includes('CarPlay_Focus_base.png'), 'mzd-tweaks.css references CarPlay_Focus_base.png');
+  assert(
+    mzdThemeCommonCss.includes(':not(.mzd-aa-coin):not(.mzd-cp-coin) .MainMenuCtrlComFocus:after'),
+    'theme-common.css excludes AA/CP coin classes from HomeCom_Focus_base.png'
+  );
+  assert(
+    mzdBaseCss.includes('body.mzd-aa-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComFocus:after') &&
+    mzdBaseCss.includes('body.mzd-cp-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComFocus:after'),
+    'mzd-tweaks.css overrides focused AA/CP coin icon via .MainMenuCtrl .mzd-coin > .MainMenuCtrlComFocus:after'
+  );
 }
 
 console.log('MZD_TWEAKS_SETTINGS_PASSED: boot globals, runtime status-bar formats and AA/CarPlay fallback, date modes and sub-page, month names and orders, weekday translations without Intl, no unconfirmed state, failed save restored, audio order subpage with deferred save, resort confirmation.');

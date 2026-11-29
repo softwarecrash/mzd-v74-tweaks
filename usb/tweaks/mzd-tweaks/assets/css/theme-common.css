@@ -53,7 +53,7 @@ body[class*="mzd-theme-"] .MainMenuCtrlAppFocus:after {
 body[class*="mzd-theme-"] .MainMenuCtrlEntFocus:after {
     background-image: url(../images/coins/HomeAudio_Focus_base.png);
 }
-body[class*="mzd-theme-"] .MainMenuCtrlComFocus:after {
+body[class*="mzd-theme-"]:not(.mzd-aa-coin):not(.mzd-cp-coin) .MainMenuCtrlComFocus:after {
     background-image: url(../images/coins/HomeCom_Focus_base.png);
 }
 body[class*="mzd-theme-"] .MainMenuCtrlNavFocus:after {

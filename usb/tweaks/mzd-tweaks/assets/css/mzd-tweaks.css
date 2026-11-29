@@ -479,3 +479,80 @@ body.mzd-layout-flat.mzd-coins-60 .MainMenuCtrl .mzd-coin-highlight-5 {
     left: 498.5px !important;
 }
 
+/* ==========================================================================
+   6. AA / CarPlay Main Menu Coin Override
+   ========================================================================== */
+
+/* Unfocused (Normal) state across all themes */
+body.mzd-aa-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComNormal,
+body.mzd-cp-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComNormal {
+    background-image: -o-radial-gradient(center, ellipse cover, #4a4a4a 0%, #141414 56%, transparent 63%) !important;
+    background-image: radial-gradient(ellipse at center, #4a4a4a 0%, #141414 56%, transparent 63%) !important;
+    background-size: 82% 82% !important;
+    background-position: center center !important;
+    background-repeat: no-repeat !important;
+}
+
+body.mzd-aa-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComNormal:after,
+body.mzd-cp-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComNormal:after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-size: 100% 100%;
+    background-position: center center;
+    background-repeat: no-repeat;
+}
+
+body.mzd-aa-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComNormal:after {
+    background-image: url(../images/coins/AndroidAuto_Focus_base.png);
+}
+
+body.mzd-cp-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComNormal:after {
+    background-image: url(../images/coins/CarPlay_Focus_base.png);
+}
+
+/* Focused state in custom color themes (inherits theme radial gradient) */
+body[class*="mzd-theme-"].mzd-aa-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComFocus:after,
+body.mzd-aa-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComFocus:after {
+    background-image: url(../images/coins/AndroidAuto_Focus_base.png) !important;
+}
+
+body[class*="mzd-theme-"].mzd-cp-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComFocus:after,
+body.mzd-cp-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComFocus:after {
+    background-image: url(../images/coins/CarPlay_Focus_base.png) !important;
+}
+
+/* Focused state in Stock Red theme */
+body:not([class*="mzd-theme-"]).mzd-aa-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComFocus,
+body:not([class*="mzd-theme-"]).mzd-cp-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComFocus {
+    background-image: -o-radial-gradient(center, ellipse cover, #ff1a1a 0%, #8a0000 56%, transparent 63%) !important;
+    background-image: radial-gradient(ellipse at center, #ff1a1a 0%, #8a0000 56%, transparent 63%) !important;
+    background-size: 82% 82% !important;
+    background-position: center center !important;
+    background-repeat: no-repeat !important;
+}
+
+body:not([class*="mzd-theme-"]).mzd-aa-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComFocus:after,
+body:not([class*="mzd-theme-"]).mzd-cp-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComFocus:after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-size: 100% 100%;
+    background-position: center center;
+    background-repeat: no-repeat;
+}
+
+body:not([class*="mzd-theme-"]).mzd-aa-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComFocus:after {
+    background-image: url(../images/coins/AndroidAuto_Focus_base.png);
+}
+
+body:not([class*="mzd-theme-"]).mzd-cp-coin .MainMenuCtrl .mzd-coin > .MainMenuCtrlComFocus:after {
+    background-image: url(../images/coins/CarPlay_Focus_base.png);
+}
+

@@ -87,6 +87,7 @@
         main_menu_coins_layout: 'ellipse',
         main_menu_coins_size: 100,
         main_menu_coins_glow: true,
+        main_menu_aa_cp_coin: false,
         list_loop: false,
         list_beep: true,
         short_delay: false,
@@ -333,7 +334,22 @@
     var GLOW_CLASSES = ['mzd-coins-glow', 'mzd-no-coins-glow'];
     var LAYOUT_CLASSES = ['mzd-layout-flat'];
     var SIZE_CLASSES = ['mzd-coins-80', 'mzd-coins-60'];
+    var AA_CP_COIN_CLASSES = ['mzd-aa-coin', 'mzd-cp-coin'];
+    var activeRemoteUi = null;
+    var lastAaCpSwapped = null;
+    var lastAppliedThemeState = null;
+    var lastAppliedAaCpCoinState = null;
     var themeDomListenerAttached = false;
+
+    function themeState() {
+        var t = global.mzdTweaks || {};
+        return [t.theme, t.main_menu_coins_glow, t.main_menu_coins_size, t.main_menu_coins_layout].join('|');
+    }
+
+    function aaCpCoinState() {
+        var t = global.mzdTweaks || {};
+        return t.main_menu_aa_cp_coin === true;
+    }
 
     function loadStylesheet(id, href) {
         var doc = global.document;
@@ -353,6 +369,9 @@
 
     function ensureBaseStylesheet() {
         loadStylesheet('mzd-tweaks-base-css', '/data/integration/mzd-gui-modules/mzd-tweaks/assets/css/mzd-tweaks.css');
+    }
+
+    function ensureSettingsViewStylesheet() {
         loadStylesheet('mzd-tweaks-settings-view-css', '/data/integration/mzd-gui-modules/mzd-tweaks/assets/css/settings-view.css');
     }
 
@@ -456,6 +475,7 @@
                 restoreMainMenuFocusState(liveCtrl, focusState);
             }
         }
+        lastAppliedThemeState = themeState();
     }
 
     applyTheme(global.mzdTweaks.theme);
@@ -478,6 +498,7 @@
                 backfillDefaults(global.mzdTweaks);
                 applyTheme(global.mzdTweaks.theme);
                 applyMainMenuOrder(null);
+                syncAaCpCoinState();
                 refreshStatusbarDisplays(null);
             };
             bootScript.onerror = function (event) {
@@ -485,6 +506,7 @@
                 backfillDefaults(global.mzdTweaks);
                 applyTheme(global.mzdTweaks.theme);
                 applyMainMenuOrder(null);
+                syncAaCpCoinState();
                 refreshStatusbarDisplays(null);
                 if (global.MzdGuiResidents && global.MzdGuiResidents.log) {
                     global.MzdGuiResidents.log('mzd-tweaks', 'settings.js could not be loaded; using defaults until the service answers.');
@@ -712,8 +734,114 @@
         applyMainMenuOrder(null);
     };
 
+    function detectRemoteUi() {
+        var fw, btn;
+        if (activeRemoteUi === 'carplay' || activeRemoteUi === 'androidauto') {
+            return activeRemoteUi;
+        }
+        fw = global.framework || (global.parent && global.parent.framework);
+        btn = fw && fw.common && fw.common._remoteUiBtns && fw.common._remoteUiBtns.system;
+        if (btn && (btn.appName === 'carplay' || btn.appName === 'androidauto')) {
+            return btn.appName;
+        }
+        return null;
+    }
+
+    function activeAaCpProjection() {
+        if (!global.mzdTweaks || global.mzdTweaks.main_menu_aa_cp_coin !== true) {
+            return null;
+        }
+        return detectRemoteUi();
+    }
+
+    function getAaCpCoinLabel(ctrl, projection) {
+        var fw = global.framework || (global.parent && global.parent.framework);
+        var loc = fw && fw.localize && typeof fw.localize.getLocStr === 'function' ? fw.localize : null;
+        var text;
+        if (projection === 'carplay') {
+            text = loc ? loc.getLocStr('common', 'AppleCarPlay') : '';
+            return text || 'Apple CarPlay';
+        }
+        if (projection === 'androidauto') {
+            text = loc ? loc.getLocStr('common', 'AndroidAuto') : '';
+            return text || 'Android Auto';
+        }
+        text = loc ? loc.getLocStr((ctrl && ctrl.uiaId) || 'system', 'Communication') : '';
+        return text || 'Communication';
+    }
+
+    function refreshApplicationsList() {
+        var fw = global.framework || (global.parent && global.parent.framework);
+        var sysApp = fw && typeof fw.getAppInstance === 'function' ? fw.getAppInstance('system') : null;
+        var list;
+        if (sysApp && sysApp._currentContext && sysApp._currentContext.ctxtId === 'Applications' &&
+            sysApp._currentContextTemplate && sysApp._currentContextTemplate.list2Ctrl &&
+            typeof sysApp._buildApplicationsDataList === 'function') {
+            list = sysApp._buildApplicationsDataList();
+            if (list && list.items) {
+                sysApp._currentContextTemplate.list2Ctrl.setDataList(list);
+                sysApp._currentContextTemplate.list2Ctrl.updateItems(0, list.items.length - 1);
+            }
+        }
+    }
+
+    function syncAaCpCoinState() {
+        var doc = global.document, body, cls, i, enabled, projection, liveCtrl, focusState, coin;
+        enabled = !!(global.mzdTweaks && global.mzdTweaks.main_menu_aa_cp_coin === true);
+        projection = enabled ? detectRemoteUi() : null;
+        if (doc && doc.body) {
+            body = doc.body;
+            cls = body.className || '';
+            for (i = 0; i < AA_CP_COIN_CLASSES.length; i++) {
+                cls = cls.replace(new RegExp('\\b' + AA_CP_COIN_CLASSES[i] + '\\b', 'g'), '');
+            }
+            cls = cls.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+            if (projection === 'androidauto') {
+                cls = cls ? (cls + ' mzd-aa-coin') : 'mzd-aa-coin';
+            } else if (projection === 'carplay') {
+                cls = cls ? (cls + ' mzd-cp-coin') : 'mzd-cp-coin';
+            }
+            setBodyClass(body, cls);
+        }
+        liveCtrl = findLiveMainMenuCtrl();
+        if (liveCtrl && liveCtrl._coins && liveCtrl._iconNameDiv) {
+            focusState = captureMainMenuFocusState(liveCtrl);
+            if (focusState.prevFocus >= 0 && focusState.prevFocus < liveCtrl._coins.length) {
+                coin = liveCtrl._coins[focusState.prevFocus];
+                if (coin && coin.key === 'Com' && (focusState.hadHighlight || liveCtrl._iconNameDiv.innerHTML)) {
+                    liveCtrl._iconNameDiv.innerHTML = getAaCpCoinLabel(liveCtrl, projection);
+                }
+            }
+        }
+        if (lastAaCpSwapped !== projection) {
+            lastAaCpSwapped = projection;
+            refreshApplicationsList();
+        }
+        lastAppliedAaCpCoinState = aaCpCoinState();
+    }
+
+    function wrapHomeSelectCallback(origFn, uiaId) {
+        if (typeof origFn !== 'function' || origFn._mzdTweaksWrapped) {
+            return origFn;
+        }
+        var wrapped = function (mainMenuCtrlObj, appData, params) {
+            var projection = activeAaCpProjection();
+            if (projection && params && params.icon === 'com') {
+                var fw = global.framework || (global.parent && global.parent.framework);
+                var eventId = (projection === 'carplay') ? 'SelectCarPlay' : 'SelectAndroidAuto';
+                if (fw && typeof fw.sendEventToMmui === 'function') {
+                    fw.sendEventToMmui((this && this.uiaId) || uiaId || 'system', eventId);
+                }
+                return;
+            }
+            return origFn.apply(this, arguments);
+        };
+        wrapped._mzdTweaksWrapped = true;
+        return wrapped;
+    }
+
     function hookMainMenu() {
-        var proto, origCreateStructure, origOffsetFocus, firstInstall = false;
+        var proto, origCreateStructure, origOffsetFocus, origSetHighlight, firstInstall = false;
         if (!global.MainMenuCtrl || !global.MainMenuCtrl.prototype) {
             return;
         }
@@ -731,6 +859,24 @@
                     syncMainMenuDomOrder(this, false);
                     // The OEM createStructure appended the reordered coins in slot z-order.
                     if (reordered) { this._mzdTweaksOrderKey = orderKey; }
+                    if (this.properties && typeof this.properties.selectCallback === 'function') {
+                        this.properties.selectCallback = wrapHomeSelectCallback(this.properties.selectCallback, this.uiaId);
+                    }
+                    syncAaCpCoinState();
+                    return res;
+                };
+            }
+
+            origSetHighlight = proto._setHighlight;
+            if (typeof origSetHighlight === 'function') {
+                proto._setHighlight = function (index) {
+                    var res = origSetHighlight.apply(this, arguments);
+                    var projection = activeAaCpProjection();
+                    if (projection && typeof index === 'number' && index >= 0 &&
+                        this._coins && this._coins[index] && this._coins[index].key === 'Com' &&
+                        this._iconNameDiv) {
+                        this._iconNameDiv.innerHTML = getAaCpCoinLabel(this, projection);
+                    }
                     return res;
                 };
             }
@@ -1155,6 +1301,9 @@
             proto.updateItems = function () {
                 var res = origUpdateItems.apply(this, arguments);
                 try {
+                    if (isCustomTweakMenu(this)) {
+                        ensureSettingsViewStylesheet();
+                    }
                     if (this.items) {
                         for (var k = 0; k < this.items.length; k++) {
                             var it = this.items[k];
@@ -1226,6 +1375,77 @@
             }
             return dataList;
         };
+
+        var origSetRemoteUIButton = proto._setRemoteUIButton;
+        if (typeof origSetRemoteUIButton === 'function') {
+            proto._setRemoteUIButton = function (appName, enabled) {
+                var res = origSetRemoteUIButton.apply(this, arguments);
+                if (enabled && (appName === 'carplay' || appName === 'androidauto')) {
+                    activeRemoteUi = appName;
+                } else if (!enabled) {
+                    var fw = global.framework || (global.parent && global.parent.framework);
+                    var btn = fw && fw.common && fw.common._remoteUiBtns && fw.common._remoteUiBtns.system;
+                    if (activeRemoteUi === appName || !btn) {
+                        activeRemoteUi = null;
+                    }
+                }
+                syncAaCpCoinState();
+                return res;
+            };
+        }
+
+        if (typeof proto._selectCallbackHomeScreen === 'function') {
+            proto._selectCallbackHomeScreen = wrapHomeSelectCallback(proto._selectCallbackHomeScreen, 'system');
+        }
+        var fwInstance = (global.framework || (global.parent && global.parent.framework));
+        var sysInstance = fwInstance && typeof fwInstance.getAppInstance === 'function' ? fwInstance.getAppInstance('system') : null;
+        if (sysInstance) {
+            var homeMenuProps = sysInstance._contextTable && sysInstance._contextTable.HomeScreen &&
+                sysInstance._contextTable.HomeScreen.controlProperties &&
+                sysInstance._contextTable.HomeScreen.controlProperties.MainMenuCtrl;
+            if (homeMenuProps && typeof homeMenuProps.selectCallback === 'function') {
+                homeMenuProps.selectCallback = wrapHomeSelectCallback(homeMenuProps.selectCallback, sysInstance.uiaId);
+            }
+            var liveCtrl = findLiveMainMenuCtrl();
+            if (liveCtrl && liveCtrl.properties && typeof liveCtrl.properties.selectCallback === 'function') {
+                liveCtrl.properties.selectCallback = wrapHomeSelectCallback(liveCtrl.properties.selectCallback, liveCtrl.uiaId || sysInstance.uiaId);
+            }
+        }
+
+        var origBuildApps = proto._buildApplicationsDataList;
+        if (typeof origBuildApps === 'function') {
+            proto._buildApplicationsDataList = function () {
+                var dataList = origBuildApps.apply(this, arguments);
+                if (activeAaCpProjection() && dataList && dataList.items) {
+                    var hasCom = false;
+                    for (var i = 0; i < dataList.items.length; i++) {
+                        var it = dataList.items[i];
+                        if (it && it.appData && it.appData.mmuiEvent === 'SelectCommunication') {
+                            hasCom = true;
+                            break;
+                        }
+                    }
+                    if (!hasCom) {
+                        dataList.items.push({
+                            appData: {
+                                appName: 'mzd-tweaks-com',
+                                isVisible: true,
+                                audioSourceId: 'None',
+                                mmuiEvent: 'SelectCommunication'
+                            },
+                            text1Id: 'Communication',
+                            disabled: false,
+                            itemStyle: 'style01',
+                            hasCaret: false
+                        });
+                        dataList.itemCount = dataList.items.length;
+                    }
+                }
+                return dataList;
+            };
+        }
+
+        syncAaCpCoinState();
 
         if (global.framework && typeof global.framework.getAppInstance === 'function') {
             var currentApp = global.framework.getAppInstance('system');
@@ -1417,10 +1637,6 @@
         }
         // What each runtime hook reads, as strings, so applyGlobals can tell what a confirmation
         // really changed. The service confirms the full settings on every read and save.
-        function themeState() {
-            var t = global.mzdTweaks || {};
-            return [t.theme, t.main_menu_coins_glow, t.main_menu_coins_size, t.main_menu_coins_layout].join('|');
-        }
         function menuOrderState() {
             var t = global.mzdTweaks || {}, o = t.main_menu_order || {}, parts = [t.main_menu_order_custom === true], i;
             for (i = 0; i < MAIN_MENU_ITEMS.length; i++) { parts.push(o[MAIN_MENU_ITEMS[i].key]); }
@@ -1440,7 +1656,6 @@
             if (!global.mzdTweaks.audio_order) { global.mzdTweaks.audio_order = {}; }
             if (!global.mzdTweaks.main_menu_order) { global.mzdTweaks.main_menu_order = {}; }
             before = {
-                theme: themeState(),
                 menuOrder: menuOrderState(),
                 audioOrder: audioOrderState()
             };
@@ -1470,8 +1685,11 @@
                 }
             }
             backfillDefaults(global.mzdTweaks);
-            if (before.theme !== themeState()) {
+            if (lastAppliedThemeState !== themeState()) {
                 applyTheme(global.mzdTweaks.theme);
+            }
+            if (lastAppliedAaCpCoinState !== aaCpCoinState()) {
+                syncAaCpCoinState();
             }
             if (before.menuOrder !== menuOrderState()) {
                 applyMainMenuOrder(null);
@@ -1495,6 +1713,11 @@
         global.MzdSettingsHost.create(context, {
             prefix: 'mzd-tweaks',
             syncOnStart: true,
+            onRequest: function () {
+                if (typeof context.view === 'function' && context.view()) {
+                    ensureSettingsViewStylesheet();
+                }
+            },
             onConfirmed: applyGlobals
         });
     });

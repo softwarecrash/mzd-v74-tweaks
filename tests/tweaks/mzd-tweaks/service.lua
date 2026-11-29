@@ -97,6 +97,7 @@ local DEFAULTS = {
     main_menu_coins_layout = 'ellipse',
     main_menu_coins_size = 100,
     main_menu_coins_glow = true,
+    main_menu_aa_cp_coin = false,
     list_loop = false,
     list_beep = true,
     short_delay = false,
@@ -120,8 +121,9 @@ for i, k in ipairs(AUDIO_KEYS) do
 end
 DEFAULTS.audio_order = DEFAULT_AUDIO_ORDER
 
-local function js(a, b, c, d, custom, audio_table, statusbar_date, theme, main_menu_coins_glow, coins_size, coins_layout, bluetooth_notification, main_menu_custom, main_menu_table, fuel_delay)
+local function js(a, b, c, d, custom, audio_table, statusbar_date, theme, main_menu_coins_glow, coins_size, coins_layout, bluetooth_notification, main_menu_custom, main_menu_table, fuel_delay, main_menu_aa_cp_coin)
     main_menu_coins_glow = main_menu_coins_glow or 'true'
+    main_menu_aa_cp_coin = main_menu_aa_cp_coin or 'false'
     custom = custom or 'false'
     main_menu_custom = main_menu_custom or 'false'
     theme = theme or 'red'
@@ -132,6 +134,7 @@ local function js(a, b, c, d, custom, audio_table, statusbar_date, theme, main_m
         'window.mzdTweaks = {',
         '    "main_menu_loop": ' .. a .. ',',
         '    "main_menu_coins_glow": ' .. main_menu_coins_glow .. ',',
+        '    "main_menu_aa_cp_coin": ' .. main_menu_aa_cp_coin .. ',',
         '    "list_loop": ' .. b .. ',',
         '    "list_beep": ' .. c .. ',',
         '    "short_delay": ' .. d .. ',',
@@ -182,6 +185,7 @@ do
         main_menu_coins_layout = 'ellipse',
         main_menu_coins_size = 100,
         main_menu_coins_glow = false,
+        main_menu_aa_cp_coin = false,
         list_loop = false,
         list_beep = false,
         short_delay = true,
@@ -256,6 +260,15 @@ do
     local res = svc.request('set', { key = 'main_menu_coins_glow', value = false })
     assert(res.settings.main_menu_coins_glow == false)
     assert(fs.content:match('"main_menu_coins_glow"%s*:%s*false'))
+end
+
+-- set main_menu_aa_cp_coin toggles AA/CP main menu coin swap.
+do
+    local fs = fake_files(js('false', 'false', 'true', 'false'))
+    local svc = service(fs)
+    local res = svc.request('set', { key = 'main_menu_aa_cp_coin', value = true })
+    assert(res.settings.main_menu_aa_cp_coin == true)
+    assert(fs.content:match('"main_menu_aa_cp_coin"%s*:%s*true'))
 end
 
 -- set audio_order_custom toggles feature flag.
