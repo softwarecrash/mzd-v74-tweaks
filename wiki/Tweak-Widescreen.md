@@ -1,6 +1,6 @@
 # Widescreen
 
-*Part of [All Tweaks](Tweaks) (Interface)* · Version **1.0.0** · Firmware **74.00.324**
+*Part of [All Tweaks](Tweaks) (Interface)* · Version **1.1.0** · Firmware **74.00.324**
 
 Compensates for horizontal stretching of the Mazda Connect interface on aftermarket **10.25-inch** and **12.3-inch** widescreen displays using a condensed font (*Saira ExtraCondensed*) and icon scaling.
 
@@ -9,6 +9,7 @@ Compensates for horizontal stretching of the Mazda Connect interface on aftermar
 - **Crisp, undistorted text**: Installs *Saira ExtraCondensed* fonts into `/jci/fonts/` and `/jci/fonts/CHN/` so text looks natural on wide screens.
 - **Properly proportioned icons**: Applies horizontal scaling (`scaleX(0.67)` on main menu icons and `scaleX(0.63)` on bottom bar, status bar, and notification icons) via `/jci/gui/common/css/widescreen.css`.
 - **UI coverage**: Scales about **95% of all UI elements** on Mazda Connect.
+- **Optional LVDS handshake fix** (`Install LVDS handshake fix`, default **Off**): Prevents 1–2 minute boot animation freezes, 15-second `ACC OFF` Delay/Ending Screen timeouts, 10.5-second Delay → Standby timeouts, and background UART retry/log spam on aftermarket LVDS displays when UART mode handshakes fail. Uses an `LD_PRELOAD` shim (`lvds-handshake-fix.so`) on `system_mazda_my14`.
 
 ## Screenshots
 
@@ -39,6 +40,10 @@ Compensates for horizontal stretching of the Mazda Connect interface on aftermar
 - **Fonts**: `/jci/fonts/` and `/jci/fonts/CHN/` (`SairaExtraCondensed-Regular.ttf`, `SairaExtraCondensed-Medium.ttf`)
 - **Stylesheet**: `/jci/gui/common/css/widescreen.css`
 - **Patched file**: `/jci/gui/index.html`
+- **Optional LVDS handshake fix** (when enabled):
+  - **Shim**: `/tmp/mnt/data_persist/mzd-tweaks/shims/widescreen/lvds-handshake-fix.so`
+  - **Loader configs**: `/jci/sm/sm.conf` and `/jci/sm/sm_WCP.conf`
+  - **Runtime log**: `/tmp/lvds-handshake-fix.log`
 - **Action reports**: Saved on the USB drive under `reports/widescreen/<action>-<timestamp>-<unique>/`.
 
 ## Credits and License
